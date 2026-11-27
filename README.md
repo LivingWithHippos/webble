@@ -1,5 +1,9 @@
 # webble
 
+<p align="center">
+    <img width="200" src="/extra/logo.svg?raw=true" alt="logo">
+</p>
+
 [![powered by Ghostery](https://img.shields.io/badge/ghostery-powered-blue?logo=ghostery)](https://github.com/ghostery/adblocker)
 
 A webview browser for Android (ab)using the bubbles API. 
