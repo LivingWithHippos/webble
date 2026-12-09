@@ -34,6 +34,7 @@ import com.github.livingwithhippos.webble.ui.theme.WebbleTheme
 import com.github.livingwithhippos.webble.web.DesktopMode
 import com.github.livingwithhippos.webble.web.Downloads
 import com.github.livingwithhippos.webble.web.NativeApps
+import com.github.livingwithhippos.webble.web.DohController
 import com.github.livingwithhippos.webble.web.PagePreloader
 import com.github.livingwithhippos.webble.web.PageCallbacks
 import com.github.livingwithhippos.webble.web.PageState
@@ -132,8 +133,12 @@ class WebPageActivity : ComponentActivity(), PageCallbacks, PageActions {
                 state.has(Feature.DESKTOP_SITE)
             applyDesktopMode(reload = false)
             applyDarkening()
-            if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-                if (state.url.isNotEmpty()) webView.loadUrl(state.url)
+            // Waits for the DNS over HTTPS proxy, if on, so the first load doesn't skip it.
+            DohController.whenReady(this) {
+                if (isDestroyed) return@whenReady
+                if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
+                    if (state.url.isNotEmpty()) webView.loadUrl(state.url)
+                }
             }
         }
 
@@ -180,6 +185,7 @@ class WebPageActivity : ComponentActivity(), PageCallbacks, PageActions {
             applyDesktopMode(reload = true)
         }
         if (Feature.FIND_IN_PAGE !in enabled && state.findVisible) closeFind()
+        if (Feature.ADDRESS_BAR !in enabled) state.addressVisible = false
         if (Feature.READER_MODE !in enabled) state.readerHtml = null
         if (Feature.AD_BLOCK in enabled) AdBlocker.get(this).warmUp()
         if (Feature.FULLSCREEN_VIDEO !in enabled && state.customView != null) exitFullscreen()
@@ -432,7 +438,38 @@ class WebPageActivity : ComponentActivity(), PageCallbacks, PageActions {
         state.readerHtml = null
     }
 
+    override fun showAddress() {
+        if (state.findVisible) closeFind()
+        state.addressVisible = true
+    }
+
+    override fun closeAddress() {
+        state.addressVisible = false
+    }
+
+    /** The URL for address bar [input]: typed addresses are cleaned, search URLs are not. */
+    private fun resolveAddress(input: String): String? {
+        val result = AddressInput.resolve(input, SearchPrefs.get(this).activeTemplate()) ?: return null
+        return if (result.isSearch) result.url else ClearUrls.clean(this, result.url)
+    }
+
+    override fun loadAddress(input: String) {
+        val url = resolveAddress(input) ?: return
+        closeAddress()
+        if (state.findVisible) closeFind()
+        state.readerHtml = null
+        webView.loadUrl(url)
+    }
+
+    override fun openAddressInNewBubble(input: String) {
+        val url = resolveAddress(input) ?: return
+        closeAddress()
+        // Typed on purpose, so it is shown right away whatever "Open bubbles right away" says.
+        LinkUtils.openLink(this, url.toUri(), expand = true)
+    }
+
     override fun showFind() {
+        if (state.addressVisible) closeAddress()
         state.findVisible = true
     }
 

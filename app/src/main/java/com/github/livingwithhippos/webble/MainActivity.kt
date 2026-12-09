@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.github.livingwithhippos.webble.ui.SetupScreen
+import com.github.livingwithhippos.webble.web.DohController
 import com.github.livingwithhippos.webble.ui.theme.WebbleTheme
 
 /** Setup screen: permissions, bubble settings, default browser, and a test field. */
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         BubbleNotifier(this).ensureChannel()
+        DohController.init(this)
         setContent {
             WebbleTheme {
                 SetupScreen(

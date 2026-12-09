@@ -15,6 +15,12 @@ android {
         applicationId = "com.github.livingwithhippos.webble"
         minSdk = 30
         targetSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
+
         versionCode = 1
         versionName = "1.0"
 
@@ -104,6 +110,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.javascriptengine)
+    // DNS over HTTPS for the local proxy (web/DohProxy.kt).
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.dnsoverhttps)
     testImplementation(libs.junit)
     // Android's org.json is a stub in JVM tests.
     testImplementation(libs.org.json)

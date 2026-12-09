@@ -4,6 +4,7 @@ import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,7 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -61,6 +65,7 @@ import androidx.compose.ui.zIndex
 import com.github.livingwithhippos.webble.ui.theme.Coral
 import com.github.livingwithhippos.webble.ui.theme.Ink
 import com.github.livingwithhippos.webble.ui.theme.Mint
+import com.github.livingwithhippos.webble.ui.theme.Mustard
 import com.github.livingwithhippos.webble.ui.theme.Periwinkle
 
 /** What the page UI can ask the activity to do. */
@@ -76,6 +81,14 @@ interface PageActions {
     fun toggleDesktop()
     fun toggleReader()
     fun exitReader()
+    fun showAddress()
+    fun closeAddress()
+
+    /** Loads [input] (an address, or text to search) in this bubble. */
+    fun loadAddress(input: String)
+
+    /** Opens [input] (an address, or text to search) in a new, expanded bubble. */
+    fun openAddressInNewBubble(input: String)
     fun showFind()
     fun closeFind()
     fun find(query: String)
@@ -101,7 +114,9 @@ fun WebPageScreen(
                     modifier = Modifier.zIndex(1f),
                 ) {
                     Column {
-                        if (state.findVisible) {
+                        if (state.addressVisible) {
+                            AddressBar(state, actions)
+                        } else if (state.findVisible) {
                             FindBar(state, actions)
                         } else {
                             TopBar(state, actions)
@@ -157,6 +172,7 @@ fun WebPageScreen(
     // Back closes overlays first; the activity's own callback goes back in page history.
     BackHandler(enabled = state.readerHtml != null) { actions.exitReader() }
     BackHandler(enabled = state.findVisible) { actions.closeFind() }
+    BackHandler(enabled = state.addressVisible) { actions.closeAddress() }
     BackHandler(enabled = state.customView != null) { actions.exitFullscreen() }
 }
 
@@ -169,7 +185,17 @@ private fun TopBar(state: PageState, actions: PageActions) {
             .fillMaxWidth()
             .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        // Tapping the title opens the address bar.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(
+                    enabled = state.has(Feature.ADDRESS_BAR),
+                    onClickLabel = stringResource(R.string.action_edit_address),
+                    onClick = actions::showAddress,
+                ),
+        ) {
             val host = state.url.toUri().host.orEmpty()
             Text(
                 text = state.title.ifBlank { host.ifBlank { state.url } },
@@ -179,10 +205,11 @@ private fun TopBar(state: PageState, actions: PageActions) {
             )
             if (host.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
+                // Mustard while the page is a Cloudflare check, like the badge on the bubble.
                 StatPill(
                     text = host.removePrefix("www."),
-                    container = Periwinkle.copy(alpha = 0.22f),
-                    content = MaterialTheme.colorScheme.onSurface,
+                    container = if (state.cloudflareCheck) Mustard else Periwinkle.copy(alpha = 0.22f),
+                    content = if (state.cloudflareCheck) Ink else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -286,6 +313,61 @@ private fun OverflowMenu(state: PageState, actions: PageActions) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun AddressBar(state: PageState, actions: PageActions) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // Starts with the whole URL selected, so typing replaces it.
+    var value by remember { mutableStateOf(TextFieldValue(state.url, TextRange(0, state.url.length))) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+    ) {
+        TextField(
+            value = value,
+            onValueChange = { value = it },
+            placeholder = { Text(stringResource(R.string.address_hint)) },
+            singleLine = true,
+            shape = CircleShape,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = ImeAction.Go,
+                autoCorrectEnabled = false,
+            ),
+            keyboardActions = KeyboardActions(onGo = { actions.loadAddress(value.text) }),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                cursorColor = Coral,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focusRequester),
+        )
+        RoundIconButton(
+            icon = R.drawable.ic_bubble,
+            contentDescription = stringResource(R.string.action_open_address_in_new_bubble),
+            container = Periwinkle,
+            content = Ink,
+            size = BUTTON_SIZE,
+            onClick = { actions.openAddressInNewBubble(value.text) },
+        )
+        RoundIconButton(
+            icon = R.drawable.ic_close,
+            contentDescription = stringResource(R.string.action_close_address),
+            container = Coral,
+            content = Color.White,
+            size = BUTTON_SIZE,
+            onClick = actions::closeAddress,
+        )
     }
 }
 

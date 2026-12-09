@@ -14,12 +14,18 @@ class PageState {
     var title by mutableStateOf("")
     var url by mutableStateOf("")
     var progress by mutableIntStateOf(0)
+
+    /** The page is Cloudflare's "Just a moment…" check, which usually needs the page on screen. */
+    var cloudflareCheck by mutableStateOf(false)
     var favicon: Bitmap? = null
 
     /** Enabled features, kept in sync with FeaturePrefs. */
     var features by mutableStateOf<Set<Feature>>(emptySet())
 
     var desktopMode by mutableStateOf(false)
+
+    /** The address bar replaces the title bar while this is true. */
+    var addressVisible by mutableStateOf(false)
 
     var findVisible by mutableStateOf(false)
     var findQuery by mutableStateOf("")

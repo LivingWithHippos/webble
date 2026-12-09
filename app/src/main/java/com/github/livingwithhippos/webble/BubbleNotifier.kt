@@ -13,17 +13,23 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
 import androidx.core.content.LocusIdCompat
 import androidx.core.content.getSystemService
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
-import androidx.core.os.bundleOf
+import com.github.livingwithhippos.webble.ui.theme.Ink
+import com.github.livingwithhippos.webble.ui.theme.Mustard
 import com.github.livingwithhippos.webble.web.PagePreloader
 
 /**
@@ -39,6 +45,7 @@ class BubbleNotifier(context: Context) {
         /** Notification extra holding the page URL, used to find a bubble by URL. */
         private const val EXTRA_PAGE_URL = "com.github.livingwithhippos.webble.PAGE_URL"
         private const val EXTRA_PAGE_TITLE = "com.github.livingwithhippos.webble.PAGE_TITLE"
+        private const val EXTRA_WARNING = "com.github.livingwithhippos.webble.WARNING"
 
         fun shortcutId(id: Int) = "page_$id"
 
@@ -70,7 +77,7 @@ class BubbleNotifier(context: Context) {
     fun notificationsEnabled(): Boolean = notificationManager.areNotificationsEnabled()
 
     /**
-     * True when a new link will actually be shown as a bubble. Every link is a brand new
+     * True when a new link will actually be shown as a bubble. Every link is a brand-new
      * conversation, so the app preference must be "All conversations can bubble".
      */
     fun canBubble(): Boolean {
@@ -107,6 +114,7 @@ class BubbleNotifier(context: Context) {
             url = url,
             title = extras.getString(EXTRA_PAGE_TITLE),
             favicon = favicons[id],
+            warning = extras.getBoolean(EXTRA_WARNING),
             expand = expand,
             update = true,
         )
@@ -131,6 +139,7 @@ class BubbleNotifier(context: Context) {
      *
      * @param expand open the bubble right away. Only works while the app is in the foreground.
      * @param update true when refreshing an existing bubble (new title/icon): no alert.
+     * @param warning the page is stuck on a security check: badge the icon and say so.
      */
     @SuppressLint("MissingPermission") // Checked through areNotificationsEnabled().
     fun showBubble(
@@ -138,6 +147,7 @@ class BubbleNotifier(context: Context) {
         url: String,
         title: String? = null,
         favicon: Bitmap? = null,
+        warning: Boolean = false,
         expand: Boolean,
         update: Boolean = false,
     ) {
@@ -146,8 +156,13 @@ class BubbleNotifier(context: Context) {
 
         val uri = url.toUri()
         val label = title?.takeIf { it.isNotBlank() } ?: uri.host ?: url
-        val icon = favicon?.let { IconCompat.createWithAdaptiveBitmap(toAdaptiveBitmap(it)) }
-            ?: IconCompat.createWithResource(appContext, R.mipmap.ic_launcher)
+        val icon = when {
+            warning -> IconCompat.createWithAdaptiveBitmap(
+                toAdaptiveBitmap(favicon ?: appIcon(), badge = true),
+            )
+            favicon != null -> IconCompat.createWithAdaptiveBitmap(toAdaptiveBitmap(favicon))
+            else -> IconCompat.createWithResource(appContext, R.mipmap.ic_launcher)
+        }
         val shortcutId = shortcutId(id)
         val page = Person.Builder()
             .setName(label)
@@ -215,7 +230,9 @@ class BubbleNotifier(context: Context) {
                     .build(),
             )
             .setContentTitle(label)
-            .setContentText(url)
+            .setContentText(
+                if (warning) appContext.getString(R.string.bubble_security_check) else url,
+            )
             // Also what makes an icon-only update count as a visible change: without it the
             // system doesn't pass the update to the bubble, which keeps its old icon.
             .setLargeIcon(favicon)
@@ -229,16 +246,22 @@ class BubbleNotifier(context: Context) {
             .setContentIntent(contentIntent)
             .setDeleteIntent(deleteIntent)
             .setOnlyAlertOnce(update)
-            .addExtras(bundleOf(EXTRA_PAGE_URL to url, EXTRA_PAGE_TITLE to title))
+            .addExtras(
+                Bundle().apply {
+                    putString(EXTRA_PAGE_URL, url)
+                    putString(EXTRA_PAGE_TITLE, title)
+                    putBoolean(EXTRA_WARNING, warning)
+                }
+            )
             .build()
 
         notificationManager.notify(id, notification)
     }
 
-    /** Refreshes the bubble's title and icon once the page has loaded them. */
-    fun updateBubble(id: Int, url: String, title: String?, favicon: Bitmap?) {
+    /** Refreshes the bubble's title, icon and security check warning as the page loads. */
+    fun updateBubble(id: Int, url: String, title: String?, favicon: Bitmap?, warning: Boolean) {
         if (!isShowing(id)) return
-        showBubble(id, url, title, favicon, expand = false, update = true)
+        showBubble(id, url, title, favicon, warning, expand = false, update = true)
     }
 
     fun removeBubble(id: Int) {
@@ -248,11 +271,16 @@ class BubbleNotifier(context: Context) {
         removeShortcut(appContext, id)
     }
 
+    private fun appIcon(): Bitmap =
+        ContextCompat.getDrawable(appContext, R.mipmap.ic_launcher)!!.toBitmap(144, 144)
+
     /**
      * Adaptive icons are 108dp with the visible part in the center 72dp, so the favicon is drawn
      * small in the middle of a white square.
+     *
+     * @param badge add a "!" badge at the lower right, inside the visible circle.
      */
-    private fun toAdaptiveBitmap(favicon: Bitmap): Bitmap {
+    private fun toAdaptiveBitmap(favicon: Bitmap, badge: Boolean = false): Bitmap {
         val size = 216
         val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)
@@ -265,6 +293,27 @@ class BubbleNotifier(context: Context) {
             Rect(start, start, start + iconSize, start + iconSize),
             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
         )
+        if (badge) {
+            // Center 34px right and down of the middle, radius 22px: 70px from the middle, inside
+            // the 72px visible radius, so round launcher masks don't cut it.
+            val cx = size / 2f + 34f
+            val cy = size / 2f + 34f
+            val radius = 22f
+            canvas.drawCircle(cx, cy, radius + 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+            })
+            canvas.drawCircle(cx, cy, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Mustard.toArgb()
+            })
+            val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Ink.toArgb()
+                textSize = 32f
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            // Vertically centered on the circle.
+            canvas.drawText("!", cx, cy - (text.ascent() + text.descent()) / 2f, text)
+        }
         return bitmap
     }
 }

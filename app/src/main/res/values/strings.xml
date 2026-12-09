@@ -3,6 +3,7 @@
 
     <string name="channel_pages">Pages</string>
     <string name="channel_pages_description">Web pages opened in bubbles</string>
+    <string name="bubble_security_check">Security check: open to continue</string>
     <string name="you">You</string>
 
     <string name="no_link_found">No link found</string>
@@ -92,6 +93,34 @@
     <string name="features_on_count">%1$d/%2$d on</string>
     <string name="status_on">On</string>
     <string name="status_off">Off</string>
+
+    <!-- Address bar -->
+    <string name="feature_address_bar">Address bar</string>
+    <string name="feature_address_bar_desc">Tap the page title to type an address or search</string>
+    <string name="address_hint">Address or search</string>
+    <string name="action_edit_address">Edit address</string>
+    <string name="action_open_address_in_new_bubble">Open in new bubble</string>
+    <string name="action_close_address">Close address bar</string>
+    <string name="setup_search_engine">Search engine</string>
+    <string name="setup_search_engine_desc">Used for text in the address bar that isn\'t an address</string>
+    <string name="search_custom_entry">Custom…</string>
+    <string name="search_custom_title">Custom search engine</string>
+    <string name="search_custom_help" formatted="false">Write the search URL with %s where the search terms go.</string>
+    <string name="search_custom_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="search_custom_invalid" formatted="false">Must start with http:// or https:// and contain %s</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- DNS over HTTPS -->
+    <string name="setup_dns">DNS over HTTPS</string>
+    <string name="setup_dns_desc">Looks up sites over HTTPS. Downloads still use the phone\'s DNS.</string>
+    <string name="setup_dns_unsupported">Not supported by this phone\'s WebView</string>
+    <string name="dns_off">Off</string>
+    <string name="dns_custom_entry">Custom…</string>
+    <string name="dns_custom_title">Custom DNS over HTTPS server</string>
+    <string name="dns_custom_help">The server\'s DoH URL, usually ending in /dns-query.</string>
+    <string name="dns_custom_hint">https://dns.example.org/dns-query</string>
+    <string name="dns_custom_invalid">Must be an https:// address</string>
 
     <!-- Setup screen: footer -->
     <string name="about_version">%1$s %2$s</string>

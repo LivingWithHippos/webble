@@ -14,6 +14,20 @@ import com.github.livingwithhippos.webble.HistoryStore
 import com.github.livingwithhippos.webble.HistoryEntry
 import com.github.livingwithhippos.webble.FeaturePrefs
 import com.github.livingwithhippos.webble.Feature
+import com.github.livingwithhippos.webble.SearchEngine
+import com.github.livingwithhippos.webble.SearchPrefs
+import com.github.livingwithhippos.webble.SearchTemplates
+import com.github.livingwithhippos.webble.DnsPrefs
+import com.github.livingwithhippos.webble.DnsProvider
+import com.github.livingwithhippos.webble.DohUrls
+import com.github.livingwithhippos.webble.web.DohController
+import androidx.annotation.StringRes
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.core.net.toUri
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.collectAsState
@@ -275,6 +289,11 @@ fun SetupScreen(refreshKey: Int, onOpenLink: (Uri) -> Unit) {
                 )
             }
 
+            if (Feature.ADDRESS_BAR in enabled) {
+                item(key = "search_engine") { SearchEngineRow() }
+            }
+            item(key = "dns") { DnsRow() }
+
             if (Feature.RECENT_PAGES in enabled) {
                 item {
                     ColorBlockCard(
@@ -360,6 +379,266 @@ private fun AboutFooter(onOpenLink: (Uri) -> Unit) {
             }
         }
     }
+}
+
+/** Picks the search engine used for text typed in the address bar, or a custom search URL. */
+@Composable
+private fun SearchEngineRow() {
+    val context = LocalContext.current
+    val searchPrefs = remember { SearchPrefs.get(context) }
+    val engine by searchPrefs.engine.collectAsState()
+    val customTemplate by searchPrefs.customTemplate.collectAsState()
+    var expanded by remember { mutableStateOf(false) }
+    var showCustomDialog by remember { mutableStateOf(false) }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.setup_search_engine),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    if (engine == SearchEngine.CUSTOM && customTemplate.isNotEmpty()) {
+                        customTemplate
+                    } else {
+                        stringResource(R.string.setup_search_engine_desc)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(modifier = Modifier.padding(start = 12.dp)) {
+                PillButton(
+                    text = engine.label,
+                    onClick = { expanded = true },
+                    trailingIcon = R.drawable.ic_arrow_down,
+                )
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    shape = MaterialTheme.shapes.medium,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ) {
+                    SearchEngine.entries.forEach { option ->
+                        val custom = option == SearchEngine.CUSTOM
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    if (custom) {
+                                        stringResource(R.string.search_custom_entry)
+                                    } else {
+                                        option.label
+                                    },
+                                )
+                            },
+                            trailingIcon = if (option == engine) {
+                                { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                expanded = false
+                                // Custom is only selected once a valid URL is saved.
+                                if (custom) showCustomDialog = true else searchPrefs.setEngine(option)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCustomDialog) {
+        UrlInputDialog(
+            title = R.string.search_custom_title,
+            help = R.string.search_custom_help,
+            hint = R.string.search_custom_hint,
+            invalid = R.string.search_custom_invalid,
+            isValid = SearchTemplates::isValid,
+            initial = customTemplate,
+            onSave = { template ->
+                showCustomDialog = false
+                searchPrefs.setCustomTemplate(template)
+                searchPrefs.setEngine(SearchEngine.CUSTOM)
+            },
+            onDismiss = { showCustomDialog = false },
+        )
+    }
+}
+
+/** Picks the DNS over HTTPS server for page lookups, or Off for the phone's DNS. */
+@Composable
+private fun DnsRow() {
+    val context = LocalContext.current
+    val dnsPrefs = remember { DnsPrefs.get(context) }
+    val provider by dnsPrefs.provider.collectAsState()
+    val customUrl by dnsPrefs.customUrl.collectAsState()
+    val supported = remember { DohController.isSupported() }
+    var expanded by remember { mutableStateOf(false) }
+    var showCustomDialog by remember { mutableStateOf(false) }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.setup_dns), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        !supported -> stringResource(R.string.setup_dns_unsupported)
+                        provider == DnsProvider.CUSTOM && customUrl.isNotEmpty() -> customUrl
+                        else -> stringResource(R.string.setup_dns_desc)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (supported) {
+                Box(modifier = Modifier.padding(start = 12.dp)) {
+                    PillButton(
+                        text = if (provider == DnsProvider.OFF) {
+                            stringResource(R.string.dns_off)
+                        } else {
+                            provider.label
+                        },
+                        onClick = { expanded = true },
+                        trailingIcon = R.drawable.ic_arrow_down,
+                    )
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        shape = MaterialTheme.shapes.medium,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ) {
+                        DnsProvider.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        when (option) {
+                                            DnsProvider.OFF -> stringResource(R.string.dns_off)
+                                            DnsProvider.CUSTOM -> stringResource(R.string.dns_custom_entry)
+                                            else -> option.label
+                                        },
+                                    )
+                                },
+                                trailingIcon = if (option == provider) {
+                                    { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    expanded = false
+                                    // Custom is only selected once a valid URL is saved.
+                                    if (option == DnsProvider.CUSTOM) {
+                                        showCustomDialog = true
+                                    } else {
+                                        dnsPrefs.setProvider(option)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCustomDialog) {
+        UrlInputDialog(
+            title = R.string.dns_custom_title,
+            help = R.string.dns_custom_help,
+            hint = R.string.dns_custom_hint,
+            invalid = R.string.dns_custom_invalid,
+            isValid = DohUrls::isValid,
+            initial = customUrl,
+            onSave = { url ->
+                showCustomDialog = false
+                dnsPrefs.setCustomUrl(url)
+                dnsPrefs.setProvider(DnsProvider.CUSTOM)
+            },
+            onDismiss = { showCustomDialog = false },
+        )
+    }
+}
+
+/** Asks for a URL (custom search engine, custom DNS server), saving it only once [isValid]. */
+@Composable
+private fun UrlInputDialog(
+    @StringRes title: Int,
+    @StringRes help: Int,
+    @StringRes hint: Int,
+    @StringRes invalid: Int,
+    isValid: (String) -> Boolean,
+    initial: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var template by rememberSaveable { mutableStateOf(initial) }
+    val valid = isValid(template)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(stringResource(title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(help),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextField(
+                    value = template,
+                    onValueChange = { template = it },
+                    placeholder = { Text(stringResource(hint)) },
+                    singleLine = true,
+                    isError = template.isNotBlank() && !valid,
+                    supportingText = if (template.isNotBlank() && !valid) {
+                        { Text(stringResource(invalid)) }
+                    } else {
+                        null
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                        autoCorrectEnabled = false,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { if (valid) onSave(template) }),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        errorContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        cursorColor = Coral,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(template) }, enabled = valid) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 @Composable
