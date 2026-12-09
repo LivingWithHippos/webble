@@ -16,6 +16,8 @@ import com.github.livingwithhippos.webble.FeaturePrefs
 import com.github.livingwithhippos.webble.Feature
 import com.github.livingwithhippos.webble.SearchEngine
 import com.github.livingwithhippos.webble.SearchPrefs
+import com.github.livingwithhippos.webble.SearchTemplates
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -373,13 +375,15 @@ private fun AboutFooter(onOpenLink: (Uri) -> Unit) {
     }
 }
 
-/** Picks the search engine used for text typed in the address bar. */
+/** Picks the search engine used for text typed in the address bar, or a custom search URL. */
 @Composable
 private fun SearchEngineRow() {
     val context = LocalContext.current
     val searchPrefs = remember { SearchPrefs.get(context) }
     val engine by searchPrefs.engine.collectAsState()
+    val customTemplate by searchPrefs.customTemplate.collectAsState()
     var expanded by remember { mutableStateOf(false) }
+    var showCustomDialog by remember { mutableStateOf(false) }
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
@@ -395,9 +399,15 @@ private fun SearchEngineRow() {
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    stringResource(R.string.setup_search_engine_desc),
+                    if (engine == SearchEngine.CUSTOM && customTemplate.isNotEmpty()) {
+                        customTemplate
+                    } else {
+                        stringResource(R.string.setup_search_engine_desc)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Box(modifier = Modifier.padding(start = 12.dp)) {
@@ -413,8 +423,17 @@ private fun SearchEngineRow() {
                     containerColor = MaterialTheme.colorScheme.surface,
                 ) {
                     SearchEngine.entries.forEach { option ->
+                        val custom = option == SearchEngine.CUSTOM
                         DropdownMenuItem(
-                            text = { Text(option.label) },
+                            text = {
+                                Text(
+                                    if (custom) {
+                                        stringResource(R.string.search_custom_entry)
+                                    } else {
+                                        option.label
+                                    },
+                                )
+                            },
                             trailingIcon = if (option == engine) {
                                 { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
                             } else {
@@ -422,7 +441,8 @@ private fun SearchEngineRow() {
                             },
                             onClick = {
                                 expanded = false
-                                searchPrefs.setEngine(option)
+                                // Custom is only selected once a valid URL is saved.
+                                if (custom) showCustomDialog = true else searchPrefs.setEngine(option)
                             },
                         )
                     }
@@ -430,6 +450,74 @@ private fun SearchEngineRow() {
             }
         }
     }
+
+    if (showCustomDialog) {
+        CustomSearchDialog(
+            initial = customTemplate,
+            onSave = { template ->
+                showCustomDialog = false
+                searchPrefs.setCustomTemplate(template)
+                searchPrefs.setEngine(SearchEngine.CUSTOM)
+            },
+            onDismiss = { showCustomDialog = false },
+        )
+    }
+}
+
+/** Asks for a search URL with %s where the search terms go. */
+@Composable
+private fun CustomSearchDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var template by rememberSaveable { mutableStateOf(initial) }
+    val valid = SearchTemplates.isValid(template)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(stringResource(R.string.search_custom_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.search_custom_help),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextField(
+                    value = template,
+                    onValueChange = { template = it },
+                    placeholder = { Text(stringResource(R.string.search_custom_hint)) },
+                    singleLine = true,
+                    isError = template.isNotBlank() && !valid,
+                    supportingText = if (template.isNotBlank() && !valid) {
+                        { Text(stringResource(R.string.search_custom_invalid)) }
+                    } else {
+                        null
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                        autoCorrectEnabled = false,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { if (valid) onSave(template) }),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        errorContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        cursorColor = Coral,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(template) }, enabled = valid) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 @Composable

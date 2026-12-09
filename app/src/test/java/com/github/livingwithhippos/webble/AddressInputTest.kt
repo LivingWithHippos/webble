@@ -1,12 +1,14 @@
 package com.github.livingwithhippos.webble
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AddressInputTest {
 
-    private fun resolve(input: String) = AddressInput.resolve(input, SearchEngine.DUCKDUCKGO)
+    private fun resolve(input: String) = AddressInput.resolve(input, SearchEngine.DUCKDUCKGO.template)
 
     private fun assertAddress(input: String, expected: String) {
         assertEquals(AddressInput.Result(expected, isSearch = false), resolve(input))
@@ -50,9 +52,31 @@ class AddressInputTest {
     fun otherEngines() {
         assertEquals(
             "https://www.startpage.com/do/search?q=kotlin+flows",
-            SearchEngine.STARTPAGE.searchUrl("kotlin flows"),
+            searchUrl(SearchEngine.STARTPAGE.template, "kotlin flows"),
         )
+        assertEquals(SearchEngine.CUSTOM, SearchEngine.fromKey("custom"))
         assertEquals(SearchEngine.DUCKDUCKGO, SearchEngine.fromKey("nope"))
         assertEquals(SearchEngine.BRAVE, SearchEngine.fromKey("brave"))
+    }
+
+    @Test
+    fun customTemplates() {
+        assertTrue(SearchTemplates.isValid("https://searx.example.org/search?q=%s"))
+        assertTrue(SearchTemplates.isValid("HTTP://x.org/%s"))
+        assertTrue(SearchTemplates.isValid("  https://x.org/?q=%s  "))
+        assertFalse(SearchTemplates.isValid("https://x.org/search?q="))
+        assertFalse(SearchTemplates.isValid("ftp://x.org/?q=%s"))
+        assertFalse(SearchTemplates.isValid("https://x.org/?q=%s and more"))
+        assertFalse(SearchTemplates.isValid(""))
+        assertFalse(SearchTemplates.isValid("x.org/?q=%s"))
+
+        assertEquals(
+            "https://example.org/s/kotlin+flows/results",
+            searchUrl("https://example.org/s/%s/results", "kotlin flows"),
+        )
+        assertEquals(
+            AddressInput.Result("https://searx.example.org/search?q=hello+world", isSearch = true),
+            AddressInput.resolve("hello world", "https://searx.example.org/search?q=%s"),
+        )
     }
 }

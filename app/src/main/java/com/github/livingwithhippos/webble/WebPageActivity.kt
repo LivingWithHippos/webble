@@ -444,7 +444,7 @@ class WebPageActivity : ComponentActivity(), PageCallbacks, PageActions {
 
     /** The URL for address bar [input]: typed addresses are cleaned, search URLs are not. */
     private fun resolveAddress(input: String): String? {
-        val result = AddressInput.resolve(input, SearchPrefs.get(this).engine.value) ?: return null
+        val result = AddressInput.resolve(input, SearchPrefs.get(this).activeTemplate()) ?: return null
         return if (result.isSearch) result.url else ClearUrls.clean(this, result.url)
     }
 

@@ -102,6 +102,13 @@
     <string name="action_close_address">Close address bar</string>
     <string name="setup_search_engine">Search engine</string>
     <string name="setup_search_engine_desc">Used for text in the address bar that isn\'t an address</string>
+    <string name="search_custom_entry">Custom…</string>
+    <string name="search_custom_title">Custom search engine</string>
+    <string name="search_custom_help" formatted="false">Write the search URL with %s where the search terms go.</string>
+    <string name="search_custom_hint" formatted="false">https://example.com/search?q=%s</string>
+    <string name="search_custom_invalid" formatted="false">Must start with http:// or https:// and contain %s</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
 
     <!-- Setup screen: footer -->
     <string name="about_version">%1$s %2$s</string>
