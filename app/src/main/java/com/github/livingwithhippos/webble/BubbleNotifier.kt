@@ -14,6 +14,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.content.LocusIdCompat
@@ -23,7 +24,6 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
-import androidx.core.os.bundleOf
 import com.github.livingwithhippos.webble.web.PagePreloader
 
 /**
@@ -70,7 +70,7 @@ class BubbleNotifier(context: Context) {
     fun notificationsEnabled(): Boolean = notificationManager.areNotificationsEnabled()
 
     /**
-     * True when a new link will actually be shown as a bubble. Every link is a brand new
+     * True when a new link will actually be shown as a bubble. Every link is a brand-new
      * conversation, so the app preference must be "All conversations can bubble".
      */
     fun canBubble(): Boolean {
@@ -229,7 +229,12 @@ class BubbleNotifier(context: Context) {
             .setContentIntent(contentIntent)
             .setDeleteIntent(deleteIntent)
             .setOnlyAlertOnce(update)
-            .addExtras(bundleOf(EXTRA_PAGE_URL to url, EXTRA_PAGE_TITLE to title))
+            .addExtras(
+                Bundle().apply {
+                    putString(EXTRA_PAGE_URL, url)
+                    putString(EXTRA_PAGE_TITLE, title)
+                }
+            )
             .build()
 
         notificationManager.notify(id, notification)
