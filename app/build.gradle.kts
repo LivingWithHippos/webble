@@ -15,6 +15,12 @@ android {
         applicationId = "com.github.livingwithhippos.webble"
         minSdk = 30
         targetSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
+
         versionCode = 1
         versionName = "1.0"
 
