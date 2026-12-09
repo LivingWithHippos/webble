@@ -14,6 +14,13 @@ import com.github.livingwithhippos.webble.HistoryStore
 import com.github.livingwithhippos.webble.HistoryEntry
 import com.github.livingwithhippos.webble.FeaturePrefs
 import com.github.livingwithhippos.webble.Feature
+import com.github.livingwithhippos.webble.SearchEngine
+import com.github.livingwithhippos.webble.SearchPrefs
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.core.net.toUri
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.collectAsState
@@ -275,6 +282,10 @@ fun SetupScreen(refreshKey: Int, onOpenLink: (Uri) -> Unit) {
                 )
             }
 
+            if (Feature.ADDRESS_BAR in enabled) {
+                item(key = "search_engine") { SearchEngineRow() }
+            }
+
             if (Feature.RECENT_PAGES in enabled) {
                 item {
                     ColorBlockCard(
@@ -357,6 +368,65 @@ private fun AboutFooter(onOpenLink: (Uri) -> Unit) {
             }
             TextButton(onClick = { openOutside(LICENSE_URL) }) {
                 Text(stringResource(R.string.about_license))
+            }
+        }
+    }
+}
+
+/** Picks the search engine used for text typed in the address bar. */
+@Composable
+private fun SearchEngineRow() {
+    val context = LocalContext.current
+    val searchPrefs = remember { SearchPrefs.get(context) }
+    val engine by searchPrefs.engine.collectAsState()
+    var expanded by remember { mutableStateOf(false) }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.setup_search_engine),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    stringResource(R.string.setup_search_engine_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Box(modifier = Modifier.padding(start = 12.dp)) {
+                PillButton(
+                    text = engine.label,
+                    onClick = { expanded = true },
+                    trailingIcon = R.drawable.ic_arrow_down,
+                )
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    shape = MaterialTheme.shapes.medium,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ) {
+                    SearchEngine.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            trailingIcon = if (option == engine) {
+                                { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                expanded = false
+                                searchPrefs.setEngine(option)
+                            },
+                        )
+                    }
+                }
             }
         }
     }

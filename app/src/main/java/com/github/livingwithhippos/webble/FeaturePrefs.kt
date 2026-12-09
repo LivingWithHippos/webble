@@ -28,6 +28,7 @@ enum class Feature(
     ),
     DARK_PAGES("dark_pages", R.string.feature_dark_pages, R.string.feature_dark_pages_desc),
     LINK_MENU("link_menu", R.string.feature_link_menu, R.string.feature_link_menu_desc),
+    ADDRESS_BAR("address_bar", R.string.feature_address_bar, R.string.feature_address_bar_desc),
     EXPAND_BUBBLES(
         "expand_bubbles",
         R.string.feature_expand_bubbles,

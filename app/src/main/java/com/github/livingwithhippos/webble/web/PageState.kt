@@ -21,6 +21,9 @@ class PageState {
 
     var desktopMode by mutableStateOf(false)
 
+    /** The address bar replaces the title bar while this is true. */
+    var addressVisible by mutableStateOf(false)
+
     var findVisible by mutableStateOf(false)
     var findQuery by mutableStateOf("")
     var findCurrent by mutableIntStateOf(0)

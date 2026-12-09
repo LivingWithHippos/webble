@@ -93,6 +93,16 @@
     <string name="status_on">On</string>
     <string name="status_off">Off</string>
 
+    <!-- Address bar -->
+    <string name="feature_address_bar">Address bar</string>
+    <string name="feature_address_bar_desc">Tap the page title to type an address or search</string>
+    <string name="address_hint">Address or search</string>
+    <string name="action_edit_address">Edit address</string>
+    <string name="action_open_address_in_new_bubble">Open in new bubble</string>
+    <string name="action_close_address">Close address bar</string>
+    <string name="setup_search_engine">Search engine</string>
+    <string name="setup_search_engine_desc">Used for text in the address bar that isn\'t an address</string>
+
     <!-- Setup screen: footer -->
     <string name="about_version">%1$s %2$s</string>
     <string name="about_source_code">Source code</string>
