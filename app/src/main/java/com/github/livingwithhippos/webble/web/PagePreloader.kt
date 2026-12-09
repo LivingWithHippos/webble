@@ -120,7 +120,10 @@ object PagePreloader {
 
         pages[id] = PreloadedPage(id, webView, state, callbacks, infoUpdater)
         while (pages.size > MAX_PAGES) discard(pages.keys.first())
-        webView.loadUrl(url)
+        // Waits for the DNS over HTTPS proxy, if on. The page may be gone (or taken) by then.
+        DohController.whenReady(appContext) {
+            if (pages[id]?.webView === webView) webView.loadUrl(url)
+        }
     }
 
     /** Removes the preloaded page for bubble [id] so an activity can show it, if there is one. */

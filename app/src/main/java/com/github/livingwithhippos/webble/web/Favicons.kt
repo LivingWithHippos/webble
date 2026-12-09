@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.URL
 import kotlin.coroutines.resume
 
@@ -112,7 +114,15 @@ object Favicons {
     }
 
     private fun download(url: String, userAgent: String): Bitmap? = try {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        // Through the DNS over HTTPS proxy when it's on, like the pages.
+        val proxyPort = DohController.proxyPort()
+        val connection = (
+            if (proxyPort != null) {
+                URL(url).openConnection(Proxy(Proxy.Type.HTTP, InetSocketAddress(DohProxy.LOOPBACK_HOST, proxyPort)))
+            } else {
+                URL(url).openConnection()
+            }
+            ) as HttpURLConnection
         try {
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS

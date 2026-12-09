@@ -17,6 +17,11 @@ import com.github.livingwithhippos.webble.Feature
 import com.github.livingwithhippos.webble.SearchEngine
 import com.github.livingwithhippos.webble.SearchPrefs
 import com.github.livingwithhippos.webble.SearchTemplates
+import com.github.livingwithhippos.webble.DnsPrefs
+import com.github.livingwithhippos.webble.DnsProvider
+import com.github.livingwithhippos.webble.DohUrls
+import com.github.livingwithhippos.webble.web.DohController
+import androidx.annotation.StringRes
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
@@ -287,6 +292,7 @@ fun SetupScreen(refreshKey: Int, onOpenLink: (Uri) -> Unit) {
             if (Feature.ADDRESS_BAR in enabled) {
                 item(key = "search_engine") { SearchEngineRow() }
             }
+            item(key = "dns") { DnsRow() }
 
             if (Feature.RECENT_PAGES in enabled) {
                 item {
@@ -452,7 +458,12 @@ private fun SearchEngineRow() {
     }
 
     if (showCustomDialog) {
-        CustomSearchDialog(
+        UrlInputDialog(
+            title = R.string.search_custom_title,
+            help = R.string.search_custom_help,
+            hint = R.string.search_custom_hint,
+            invalid = R.string.search_custom_invalid,
+            isValid = SearchTemplates::isValid,
             initial = customTemplate,
             onSave = { template ->
                 showCustomDialog = false
@@ -464,30 +475,140 @@ private fun SearchEngineRow() {
     }
 }
 
-/** Asks for a search URL with %s where the search terms go. */
+/** Picks the DNS over HTTPS server for page lookups, or Off for the phone's DNS. */
 @Composable
-private fun CustomSearchDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+private fun DnsRow() {
+    val context = LocalContext.current
+    val dnsPrefs = remember { DnsPrefs.get(context) }
+    val provider by dnsPrefs.provider.collectAsState()
+    val customUrl by dnsPrefs.customUrl.collectAsState()
+    val supported = remember { DohController.isSupported() }
+    var expanded by remember { mutableStateOf(false) }
+    var showCustomDialog by remember { mutableStateOf(false) }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.setup_dns), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        !supported -> stringResource(R.string.setup_dns_unsupported)
+                        provider == DnsProvider.CUSTOM && customUrl.isNotEmpty() -> customUrl
+                        else -> stringResource(R.string.setup_dns_desc)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (supported) {
+                Box(modifier = Modifier.padding(start = 12.dp)) {
+                    PillButton(
+                        text = if (provider == DnsProvider.OFF) {
+                            stringResource(R.string.dns_off)
+                        } else {
+                            provider.label
+                        },
+                        onClick = { expanded = true },
+                        trailingIcon = R.drawable.ic_arrow_down,
+                    )
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        shape = MaterialTheme.shapes.medium,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ) {
+                        DnsProvider.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        when (option) {
+                                            DnsProvider.OFF -> stringResource(R.string.dns_off)
+                                            DnsProvider.CUSTOM -> stringResource(R.string.dns_custom_entry)
+                                            else -> option.label
+                                        },
+                                    )
+                                },
+                                trailingIcon = if (option == provider) {
+                                    { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    expanded = false
+                                    // Custom is only selected once a valid URL is saved.
+                                    if (option == DnsProvider.CUSTOM) {
+                                        showCustomDialog = true
+                                    } else {
+                                        dnsPrefs.setProvider(option)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCustomDialog) {
+        UrlInputDialog(
+            title = R.string.dns_custom_title,
+            help = R.string.dns_custom_help,
+            hint = R.string.dns_custom_hint,
+            invalid = R.string.dns_custom_invalid,
+            isValid = DohUrls::isValid,
+            initial = customUrl,
+            onSave = { url ->
+                showCustomDialog = false
+                dnsPrefs.setCustomUrl(url)
+                dnsPrefs.setProvider(DnsProvider.CUSTOM)
+            },
+            onDismiss = { showCustomDialog = false },
+        )
+    }
+}
+
+/** Asks for a URL (custom search engine, custom DNS server), saving it only once [isValid]. */
+@Composable
+private fun UrlInputDialog(
+    @StringRes title: Int,
+    @StringRes help: Int,
+    @StringRes hint: Int,
+    @StringRes invalid: Int,
+    isValid: (String) -> Boolean,
+    initial: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var template by rememberSaveable { mutableStateOf(initial) }
-    val valid = SearchTemplates.isValid(template)
+    val valid = isValid(template)
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.large,
         containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(stringResource(R.string.search_custom_title)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.search_custom_help),
+                    stringResource(help),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 TextField(
                     value = template,
                     onValueChange = { template = it },
-                    placeholder = { Text(stringResource(R.string.search_custom_hint)) },
+                    placeholder = { Text(stringResource(hint)) },
                     singleLine = true,
                     isError = template.isNotBlank() && !valid,
                     supportingText = if (template.isNotBlank() && !valid) {
-                        { Text(stringResource(R.string.search_custom_invalid)) }
+                        { Text(stringResource(invalid)) }
                     } else {
                         null
                     },

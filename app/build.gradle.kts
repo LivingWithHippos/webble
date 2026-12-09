@@ -110,6 +110,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.javascriptengine)
+    // DNS over HTTPS for the local proxy (web/DohProxy.kt).
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.dnsoverhttps)
     testImplementation(libs.junit)
     // Android's org.json is a stub in JVM tests.
     testImplementation(libs.org.json)

@@ -34,6 +34,7 @@ import com.github.livingwithhippos.webble.ui.theme.WebbleTheme
 import com.github.livingwithhippos.webble.web.DesktopMode
 import com.github.livingwithhippos.webble.web.Downloads
 import com.github.livingwithhippos.webble.web.NativeApps
+import com.github.livingwithhippos.webble.web.DohController
 import com.github.livingwithhippos.webble.web.PagePreloader
 import com.github.livingwithhippos.webble.web.PageCallbacks
 import com.github.livingwithhippos.webble.web.PageState
@@ -132,8 +133,12 @@ class WebPageActivity : ComponentActivity(), PageCallbacks, PageActions {
                 state.has(Feature.DESKTOP_SITE)
             applyDesktopMode(reload = false)
             applyDarkening()
-            if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-                if (state.url.isNotEmpty()) webView.loadUrl(state.url)
+            // Waits for the DNS over HTTPS proxy, if on, so the first load doesn't skip it.
+            DohController.whenReady(this) {
+                if (isDestroyed) return@whenReady
+                if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
+                    if (state.url.isNotEmpty()) webView.loadUrl(state.url)
+                }
             }
         }
 

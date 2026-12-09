@@ -111,6 +111,17 @@
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
 
+    <!-- DNS over HTTPS -->
+    <string name="setup_dns">DNS over HTTPS</string>
+    <string name="setup_dns_desc">Looks up sites over HTTPS. Downloads still use the phone\'s DNS.</string>
+    <string name="setup_dns_unsupported">Not supported by this phone\'s WebView</string>
+    <string name="dns_off">Off</string>
+    <string name="dns_custom_entry">Custom…</string>
+    <string name="dns_custom_title">Custom DNS over HTTPS server</string>
+    <string name="dns_custom_help">The server\'s DoH URL, usually ending in /dns-query.</string>
+    <string name="dns_custom_hint">https://dns.example.org/dns-query</string>
+    <string name="dns_custom_invalid">Must be an https:// address</string>
+
     <!-- Setup screen: footer -->
     <string name="about_version">%1$s %2$s</string>
     <string name="about_source_code">Source code</string>
