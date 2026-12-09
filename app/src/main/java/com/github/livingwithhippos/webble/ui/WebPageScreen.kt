@@ -65,6 +65,7 @@ import androidx.compose.ui.zIndex
 import com.github.livingwithhippos.webble.ui.theme.Coral
 import com.github.livingwithhippos.webble.ui.theme.Ink
 import com.github.livingwithhippos.webble.ui.theme.Mint
+import com.github.livingwithhippos.webble.ui.theme.Mustard
 import com.github.livingwithhippos.webble.ui.theme.Periwinkle
 
 /** What the page UI can ask the activity to do. */
@@ -204,10 +205,11 @@ private fun TopBar(state: PageState, actions: PageActions) {
             )
             if (host.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
+                // Mustard while the page is a Cloudflare check, like the badge on the bubble.
                 StatPill(
                     text = host.removePrefix("www."),
-                    container = Periwinkle.copy(alpha = 0.22f),
-                    content = MaterialTheme.colorScheme.onSurface,
+                    container = if (state.cloudflareCheck) Mustard else Periwinkle.copy(alpha = 0.22f),
+                    content = if (state.cloudflareCheck) Ink else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

@@ -3,6 +3,7 @@
 
     <string name="channel_pages">Pages</string>
     <string name="channel_pages_description">Web pages opened in bubbles</string>
+    <string name="bubble_security_check">Security check: open to continue</string>
     <string name="you">You</string>
 
     <string name="no_link_found">No link found</string>
